@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Exam Order Vote</title></head>
+<body style="margin:0">
+<style>
+:root{--bg:#eef1f6;--card:#fff;--fg:#17213a;--mute:#5a6480;--line:#d5dbe8;--acc:#2447b8;--on:#fff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101522;--card:#181f31;--fg:#e8ecf7;--mute:#a3acc6;--line:#2d364f;--acc:#8fa8ff;--on:#101522;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101522;--card:#181f31;--fg:#e8ecf7;--mute:#a3acc6;--line:#2d364f;--acc:#8fa8ff;--on:#101522;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:24px 16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
+header{grid-column:1/-1}h1{margin:0;font:700 30px/1.2 Georgia,serif}h2{margin:0 0 4px;font-size:18px}
+p{margin:4px 0 12px;color:var(--mute)}
+section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px;min-width:0}
+ol{list-style:none;padding:0;margin:12px 0}
+li{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.m{flex:1;min-width:0}small{display:block;color:var(--mute)}
+button,input,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:5px;background:var(--card);padding:8px 12px}
+input,textarea{width:100%}button{cursor:pointer}button:disabled{opacity:.35;cursor:default}
+.main{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:700;width:100%}
+select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:8px;width:100%;min-width:0}
+.d{width:92px;flex:none;font-weight:700;font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#msg{color:var(--fg);font-weight:600}details{margin-top:16px}summary{cursor:pointer;font-weight:600}
+</style>
+<main>
+<header><h1>Exam Order Vote</h1><p>Choose which module you want on each exam day. Exams run from 6 to 17 January 2027, one module a day. No exams on Fridays or on Tuesday 12 January (holiday).</p></header>
+
+<section>
+<h2>Your timetable</h2>
+<p>Each module can be used once. Picking one you already placed moves it to the new day.</p>
+<label for="name">Your full name</label><input id="name" autocomplete="name" maxlength="60">
+<ol id="ballot"></ol>
+<button class="main" id="send">Submit my vote</button>
+<p id="msg" role="status"></p>
+<div id="codeBox" hidden>
+<p>Copy this vote code and send it to the organizer.</p>
+<textarea id="code" rows="3" readonly></textarea>
+<button id="copy">Copy code</button>
+</div>
+</section>
+
+<section>
+<h2>Class timetable</h2>
+<p id="count"></p>
+<ol id="result"></ol>
+<details>
+<summary>Organizer: add vote codes</summary>
+<p>Paste the codes colleagues sent you, one per line. They are counted and saved on this device only. A second code with the same name replaces the first.</p>
+<textarea id="paste" rows="5" aria-label="Vote codes"></textarea>
+<button id="add">Count these codes</button> <button id="clear">Remove added codes</button>
+<p id="addMsg" role="status"></p>
+</details>
+</section>
+</main>
+<script>
+// Edit module names here (do this BEFORE anyone votes)
+const MODULES=["Research Methodology","Writing the Dissertation","Communication and Practice","Language Teaching Approaches","Educational Psychology","French","Curriculum Design and Syllabuses","Socio-didactics","Reflective Practice of Teachers"];
+// Exam days (one for each module)
+const DAYS=["Wed 6 Jan","Thu 7 Jan","Sat 9 Jan","Sun 10 Jan","Mon 11 Jan","Wed 13 Jan","Thu 14 Jan","Sat 16 Jan","Sun 17 Jan"];
+
+const $=id=>document.getElementById(id), N=MODULES.length;
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const valid=o=>Array.isArray(o)&&o.length===N&&new Set(o).size===N&&o.every(i=>Number.isInteger(i)&&i>=0&&i<N);
+const key=n=>n.trim().toLowerCase();
+let order=load("days");if(!Array.isArray(order)||order.length!==N)order=Array(N).fill(-1);
+let codes=load("dayCodes")||{};
+$("name").value=load("name")||"";
+
+function ballot(){
+  $("ballot").replaceChildren(...order.map((m,day)=>{
+    const li=el("li"),label=el("label","d",DAYS[day]),s=el("select");
+    s.id="day"+day;label.htmlFor=s.id;
+    s.append(new Option("Choose a module",-1),...MODULES.map((name,i)=>{
+      const at=order.indexOf(i);return new Option(name+(at>=0&&at!==day?" (now on "+DAYS[at]+")":""),i)}));
+    s.value=m;
+    s.onchange=()=>{const v=Number(s.value),old=order.indexOf(v);
+      if(v>=0&&old>=0)order[old]=-1;
+      order[day]=v;save("days",order);ballot();$(s.id).focus();
+      const left=order.filter(x=>x<0).length;
+      $("msg").textContent=left?left+(left>1?" days":" day")+" still empty.":"All days filled. Submit to record your vote.";$("codeBox").hidden=true};
+    li.append(label,s);return li}));
+}
+
+// One module per day: give the most voters the day they chose;
+// ties go to the timetable closest to everyone's choices
+function bestPlan(votes){
+  const score=DAYS.map((_,day)=>MODULES.map((_,m)=>votes.reduce((sum,v)=>sum+(v.order[day]===m?1e6:0)-Math.abs(v.order.indexOf(m)-day),0)));
+  const memo=new Map();
+  const solve=(day,used)=>{
+    if(day===N)return{total:0,plan:[]};
+    if(memo.has(used))return memo.get(used);
+    let best=null;
+    for(let m=0;m<N;m++){if(used&(1<<m))continue;
+      const rest=solve(day+1,used|(1<<m)),total=score[day][m]+rest.total;
+      if(!best||total>best.total)best={total,plan:[m,...rest.plan]}}
+    memo.set(used,best);return best};
+  return solve(0,0).plan;
+}
+
+function results(){
+  const votes=Object.values(codes).filter(v=>valid(v.order));
+  $("count").textContent=votes.length?votes.length+(votes.length>1?" votes":" vote")+" counted: "+votes.map(v=>v.name).join(", "):"No votes yet. Add vote codes below to see the class timetable.";
+  $("result").replaceChildren(...(votes.length?bestPlan(votes):[]).map((m,day)=>{
+    const li=el("li"),t=el("span","m",MODULES[m]);
+    t.append(el("small",null,votes.filter(v=>v.order[day]===m).length+" of "+votes.length+" chose it for this day"));
+    li.append(el("span","d",DAYS[day]),t);return li}));
+}
+
+$("send").onclick=()=>{
+  const name=$("name").value.replace(/[|\n]/g," ").trim();
+  if(!name){$("msg").textContent="Write your name first.";$("name").focus();return}
+  if(!valid(order)){$("msg").textContent="Choose a module for every day first.";$("day"+order.findIndex(x=>x<0))?.focus();return}
+  save("name",name);
+  $("code").value="EXAM|"+name+"|"+order.map(i=>i+1).join(",");
+  $("msg").textContent="Your vote is not sent yet.";$("codeBox").hidden=false;
+};
+$("copy").onclick=()=>{
+  const manual=()=>{$("code").select();$("msg").textContent="Press and hold the code to copy it."};
+  if(!navigator.clipboard)return manual();
+  navigator.clipboard.writeText($("code").value).then(()=>$("msg").textContent="Code copied. Now send it to the organizer.").catch(manual);
+};
+$("add").onclick=()=>{
+  let ok=0,bad=0;
+  $("paste").value.split("\n").filter(l=>l.trim()).forEach(l=>{
+    const m=l.match(/EXAM\|([^|]+)\|([\d,\s]+)/),o=m&&m[2].trim().split(",").map(x=>Number(x)-1);
+    if(m&&valid(o)){codes[key(m[1])]={name:m[1].trim(),order:o};ok++}else bad++});
+  save("dayCodes",codes);results();
+  $("addMsg").textContent=ok+" counted"+(bad?", "+bad+" not readable. Check those lines are complete.":".");
+};
+let sure=false;
+$("clear").onclick=()=>{if(!sure){sure=true;$("clear").textContent="Tap again to remove";return}
+  sure=false;$("clear").textContent="Remove added codes";codes={};save("dayCodes",codes);results()};
+
+ballot();results();
+</script>
+</body>
+</html>
