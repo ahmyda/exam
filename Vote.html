@@ -6,7 +6,6 @@ h1{margin:0 0 8px;font:700 26px Georgia,serif}
 label{display:block;font-weight:700;margin-top:10px}
 input,select,button{box-sizing:border-box;width:100%;font:inherit;padding:9px;border:1px solid #bcc5da;border-radius:5px;background:#fff;color:#17213a}
 button{margin-top:16px;background:#2447b8;color:#fff;font-weight:700}
-table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px 4px;border-bottom:1px solid #d5dbe8}
 #msg{font-weight:700}
 </style>
 </head><body><main>
@@ -18,7 +17,11 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px 4px;
 <p id="msg" role="status"></p>
 </main>
 <script>
-const setup = <?!= setup ?>;
+// Keep these two lists the same as in Code.gs
+const setup = {
+  modules: ["Research Methodology","Writing the Dissertation","Communication and Practice","Language Teaching Approaches","Educational Psychology","French","Curriculum Design and Syllabuses","Socio-didactics","Reflective Practice of Teachers"],
+  days: ["Wed 6 Jan","Thu 7 Jan","Sat 9 Jan","Sun 10 Jan","Mon 11 Jan","Wed 13 Jan","Thu 14 Jan","Sat 16 Jan","Sun 17 Jan"]
+};
 const $ = id => document.getElementById(id);
 const selects = setup.days.map((day, d) => {
   const label = document.createElement("label"), s = document.createElement("select");
@@ -34,6 +37,7 @@ $("send").onclick = () => {
   const name = $("name").value.trim(), order = selects.map(s => Number(s.value));
   if (!name) { $("msg").textContent = "Write your name first."; return; }
   if (order.indexOf(-1) >= 0) { $("msg").textContent = "Choose a module for every day."; return; }
+  if (typeof google === "undefined") { $("msg").textContent = "Not saved. Open the web app link (ending in /exec) to vote."; return; }
   $("send").disabled = true; $("msg").textContent = "Saving...";
   google.script.run
     .withSuccessHandler(() => { $("send").disabled = false; $("msg").textContent = "Your vote is saved. Thank you!"; })
