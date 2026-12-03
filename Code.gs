@@ -1,6 +1,9 @@
-// Change module names or days here BEFORE anyone votes
+// Change module names or days here (and in Vote.html) BEFORE anyone votes
 const MODULES = ["Research Methodology","Writing the Dissertation","Communication and Practice","Language Teaching Approaches","Educational Psychology","French","Curriculum Design and Syllabuses","Socio-didactics","Reflective Practice of Teachers"];
 const DAYS = ["Wed 6 Jan","Thu 7 Jan","Sat 9 Jan","Sun 10 Jan","Mon 11 Jan","Wed 13 Jan","Thu 14 Jan","Sat 16 Jan","Sun 17 Jan"];
+
+// Change this to your own password (do not share it)
+const ADMIN_PASSWORD = "CHANGE-ME";
 
 function doGet(e) {
   const file = e && e.parameter && e.parameter.page === "results" ? "Results" : "Vote";
@@ -78,4 +81,23 @@ function getResults() {
     chose: votes.filter(v => v[day] === m).length
   })) : [];
   return { names: names, plan: plan };
+}
+
+// Deletes one person's vote. Only works with the password.
+function deleteVote(name, password) {
+  if (ADMIN_PASSWORD === "CHANGE-ME") throw new Error("Set your password in Code.gs first.");
+  if (password !== ADMIN_PASSWORD) throw new Error("Wrong password.");
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = getSheet();
+    const names = sheet.getDataRange().getValues().map(r => String(r[0]).toLowerCase());
+    const found = names.indexOf(String(name).toLowerCase(), 1);
+    if (found < 0) throw new Error("This vote was already deleted.");
+    sheet.deleteRow(found + 1);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return getResults();
 }
