@@ -19,8 +19,10 @@ details.choice{margin:6px 0 10px}
 details.choice summary{font-weight:700;cursor:pointer;color:#2447b8}
 details.choice table{margin-top:6px}
 a{color:#2447b8}
+.toplinks{margin:0 0 12px;font-size:14px}
 </style>
 </head><body><main>
+<p class="toplinks"><a href="./">← Change my vote</a></p>
 <h1>Class Exam Timetable</h1>
 <p id="msg" role="status">Loading...</p>
 
@@ -40,10 +42,8 @@ a{color:#2447b8}
 </main>
 <script>
 const $ = id => document.getElementById(id);
-let lastPlan = [];   // keep the computed plan so we can mark matches
 
 function show(r) {
-  lastPlan = r.plan;
   $("msg").textContent = r.names.length ? "Votes counted: " + r.names.length : "No votes yet.";
   $("names").textContent = r.names.length ? "Voted (" + r.names.length + "): " + r.names.join(", ") : "Nobody has voted yet.";
 
