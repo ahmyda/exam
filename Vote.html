@@ -80,12 +80,9 @@ $("send").onclick = () => {
     .withSuccessHandler(r => {
       reset();
       if (!r) { say("Not confirmed. Ask the organizer to update Code.gs and deploy a new version.", "bad"); return; }
-      button.textContent = "Sent \u2713 (tap to change)";
-      say("\u2705 Vote sent, " + r.name + "! It is counted in the results. Total votes: " + r.count, "ok");
-      const link = document.createElement("a");
-      link.href = r.url; link.target = "_top"; link.textContent = "See the results";
-      $("msg").append(document.createElement("br"), link);
-      $("msg").scrollIntoView({ block: "nearest" });
+      // Go straight to the results page so the voter sees their choice in context
+      say("\u2705 Vote sent! Opening the results...", "ok");
+      setTimeout(() => { window.top.location.href = r.url; }, 600);
     })
     .withFailureHandler(e => { reset(); say("Not sent. " + e.message, "bad"); })
     .saveVote(name, order);
