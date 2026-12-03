@@ -7,11 +7,16 @@ label{display:block;font-weight:700;margin-top:10px}
 input,select,button{box-sizing:border-box;width:100%;font:inherit;padding:9px;border:1px solid #bcc5da;border-radius:5px;background:#fff;color:#17213a}
 button{margin-top:16px;background:#2447b8;color:#fff;font-weight:700}
 #msg{font-weight:700}
+select.empty{border:2px solid #b45309;background:#fff7e6}
+#left{position:sticky;top:0;margin-top:12px;padding:8px 12px;border-radius:5px;background:#fff1c2;max-height:35vh;overflow:auto}
+#left.done{background:#d9f2e0}
+#left ul{margin:4px 0 0;padding-left:20px}
 </style>
 </head><body><main>
 <h1>Exam Order Vote</h1>
 <p>Choose a different module for each exam day.</p>
 <label for="name">Your full name</label><input id="name" maxlength="60">
+<div id="left" role="status"></div>
 <div id="days"></div>
 <button id="send">Submit my vote</button>
 <p id="msg" role="status"></p>
@@ -29,10 +34,26 @@ const selects = setup.days.map((day, d) => {
   s.add(new Option("Choose a module", -1));
   setup.modules.forEach((m, i) => s.add(new Option(m, i)));
   // A module can be used once: choosing it again empties the old day
-  s.onchange = () => selects.forEach(o => { if (o !== s && o.value === s.value) o.value = -1; });
+  s.onchange = () => {
+    selects.forEach(o => { if (o !== s && o.value === s.value) o.value = -1; });
+    $("msg").textContent = "";
+    showLeft();
+  };
   $("days").append(label, s);
   return s;
 });
+// Shows the modules not chosen yet and highlights the empty days
+function showLeft() {
+  const used = selects.map(s => Number(s.value));
+  const left = setup.modules.filter((m, i) => used.indexOf(i) < 0);
+  selects.forEach(s => s.classList.toggle("empty", s.value === "-1"));
+  const title = document.createElement("strong"), list = document.createElement("ul");
+  title.textContent = left.length ? "Not chosen yet (" + left.length + " of " + setup.modules.length + "):" : "All modules chosen. You can submit.";
+  left.forEach(m => { const li = document.createElement("li"); li.textContent = m; list.append(li); });
+  $("left").classList.toggle("done", !left.length);
+  $("left").replaceChildren(title, list);
+}
+showLeft();
 $("send").onclick = () => {
   const name = $("name").value.trim(), order = selects.map(s => Number(s.value));
   if (!name) { $("msg").textContent = "Write your name first."; return; }
