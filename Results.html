@@ -3,15 +3,23 @@
 body{margin:0;padding:20px 16px;font:15px/1.5 system-ui,sans-serif;background:#eef1f6;color:#17213a}
 main{max-width:560px;margin:auto;background:#fff;border:1px solid #d5dbe8;border-radius:6px;padding:16px}
 h1{margin:0 0 8px;font:700 26px Georgia,serif}
-button{box-sizing:border-box;width:100%;font:inherit;padding:9px;border:1px solid #bcc5da;border-radius:5px;margin-top:16px;background:#2447b8;color:#fff;font-weight:700}
+button{width:100%;font:inherit;padding:9px;border:0;border-radius:5px;margin-top:16px;background:#2447b8;color:#fff;font-weight:700}
 table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px 4px;border-bottom:1px solid #d5dbe8}
 #msg{font-weight:700}
+details{margin-top:16px}summary{cursor:pointer;font-weight:700}
+input{box-sizing:border-box;width:100%;font:inherit;padding:9px;border:1px solid #bcc5da;border-radius:5px}
+#voters button{width:auto;margin:0;background:#b42318}
 </style>
 </head><body><main>
 <h1>Class Exam Timetable</h1>
 <p id="msg" role="status">Loading...</p>
 <table><thead><tr><th>Day</th><th>Module</th><th>Chose it</th></tr></thead><tbody id="rows"></tbody></table>
 <p id="names"></p>
+<details><summary>Organizer: delete a vote</summary>
+<p><input id="pass" type="password" placeholder="Organizer password" aria-label="Organizer password"></p>
+<table><tbody id="voters"></tbody></table>
+<p id="delMsg" role="status"></p>
+</details>
 <button id="refresh">Refresh</button>
 </main>
 <script>
@@ -24,6 +32,23 @@ function show(r) {
     [p.day, p.module, p.chose].forEach(v => tr.insertCell().textContent = v);
     return tr;
   }));
+  $("voters").replaceChildren(...r.names.map(name => {
+    const tr = document.createElement("tr"), b = document.createElement("button");
+    tr.insertCell().textContent = name;
+    b.textContent = "Delete";
+    b.onclick = () => remove(name);
+    tr.insertCell().append(b);
+    return tr;
+  }));
+}
+function remove(name) {
+  if (!$("pass").value) { $("delMsg").textContent = "Write the password first."; return; }
+  if (!confirm("Delete the vote of " + name + "?")) return;
+  $("delMsg").textContent = "Deleting...";
+  google.script.run
+    .withSuccessHandler(r => { show(r); $("delMsg").textContent = "Deleted: " + name; })
+    .withFailureHandler(e => $("delMsg").textContent = e.message)
+    .deleteVote(name, $("pass").value);
 }
 function refresh() {
   google.script.run.withSuccessHandler(show)
