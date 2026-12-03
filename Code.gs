@@ -75,21 +75,24 @@ function bestPlan(votes) {
 }
 
 // Reads all votes and builds the class timetable
+// Also returns every voter's individual choices
 function getResults() {
   const rows = getSheet().getDataRange().getValues().slice(1);
-  const names = [], votes = [];
+  const names = [], votes = [], choices = [];
   rows.forEach(r => {
     const order = DAYS.map((_, d) => MODULES.indexOf(r[d + 1]));
     if (r[0] && order.indexOf(-1) < 0 && new Set(order).size === MODULES.length) {
       names.push(String(r[0]));
       votes.push(order);
+      // Per-voter: [{day, module}, ...] in day order
+      choices.push(order.map((m, d) => ({ day: DAYS[d], module: MODULES[m] })));
     }
   });
   const plan = votes.length ? bestPlan(votes).map((m, day) => ({
     day: DAYS[day], module: MODULES[m],
     chose: votes.filter(v => v[day] === m).length
   })) : [];
-  return { names: names, plan: plan };
+  return { names: names, plan: plan, choices: choices };
 }
 
 // Deletes one person's vote. Only works with the password.
