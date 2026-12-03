@@ -5,6 +5,7 @@ const DAYS = ["Wed 6 Jan","Thu 7 Jan","Sat 9 Jan","Sun 10 Jan","Mon 11 Jan","Wed
 // Change this to your own password (do not share it)
 const ADMIN_PASSWORD = "CHANGE-ME";
 
+// Opens the voting page, or the results page with ?page=results
 function doGet(e) {
   const file = e && e.parameter && e.parameter.page === "results" ? "Results" : "Vote";
   const page = HtmlService.createTemplateFromFile(file);
@@ -13,6 +14,7 @@ function doGet(e) {
     .addMetaTag("viewport", "width=device-width, initial-scale=1");
 }
 
+// The "Votes" tab of your Google Sheet (created automatically)
 function getSheet() {
   const book = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = book.getSheetByName("Votes");
@@ -42,6 +44,12 @@ function saveVote(name, order) {
   } finally {
     lock.releaseLock();
   }
+  // Read the sheet again to confirm the vote is in the results
+  const names = getResults().names;
+  if (!names.some(n => n.toLowerCase() === name.toLowerCase())) {
+    throw new Error("The vote did not reach the results.");
+  }
+  return { name: name, count: names.length, url: ScriptApp.getService().getUrl() + "?page=results" };
 }
 
 // One module per day: the most voters get the day they chose;
@@ -66,6 +74,7 @@ function bestPlan(votes) {
   return solve(0, 0).plan;
 }
 
+// Reads all votes and builds the class timetable
 function getResults() {
   const rows = getSheet().getDataRange().getValues().slice(1);
   const names = [], votes = [];
