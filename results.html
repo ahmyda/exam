@@ -1,0 +1,103 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exam Order Results</title>
+<style>
+body{margin:0;padding:20px 16px;font:15px/1.5 system-ui,sans-serif;background:#eef1f6;color:#17213a}
+main{max-width:720px;margin:auto;background:#fff;border:1px solid #d5dbe8;border-radius:6px;padding:16px}
+h1{margin:0 0 8px;font:700 26px Georgia,serif}
+h2{margin:28px 0 6px;font:700 19px Georgia,serif;border-top:2px solid #d5dbe8;padding-top:16px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{text-align:left;padding:7px 4px;border-bottom:1px solid #d5dbe8;vertical-align:top}
+th{background:#f4f6fb}
+#msg{font-weight:700}
+details.choice{margin:6px 0 10px}
+details.choice summary{font-weight:700;cursor:pointer;color:#2447b8}
+.match{color:#14532d;font-weight:700}
+.diff{color:#8a1c14}
+.toplinks{margin:0 0 12px;font-size:14px}
+a{color:#2447b8}
+button{margin-top:16px;background:#b42318;color:#fff;border:0;border-radius:5px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer}
+</style>
+</head><body><main>
+<p class="toplinks"><a href="index.html">← Change my vote</a></p>
+<h1>Exam Order Results</h1>
+<p id="msg">Loading…</p>
+<h2>Class timetable (calculated)</h2>
+<table><thead><tr><th>Day</th><th>Module</th><th>Chose it</th></tr></thead><tbody id="rows"></tbody></table>
+<h2>Everyone's choices</h2>
+<p id="names"></p>
+<div id="choices"></div>
+<button id="clear">Clear all votes in this browser</button>
+</main>
+<script>
+const MODULES = ["Research Methodology","Writing the Dissertation","Communication and Practice","Language Teaching Approaches","Educational Psychology","French","Curriculum Design and Syllabuses","Socio-didactics","Reflective Practice of Teachers"];
+const DAYS = ["Wed 6 Jan","Thu 7 Jan","Sat 9 Jan","Sun 10 Jan","Mon 11 Jan","Wed 13 Jan","Thu 14 Jan","Sat 16 Jan","Sun 17 Jan"];
+const $ = id => document.getElementById(id);
+
+function bestPlan(votes) {
+  const n = MODULES.length, memo = new Map();
+  const score = DAYS.map((_, day) => MODULES.map((_, m) => votes.reduce(
+    (sum, v) => sum + (v[day] === m ? 1e6 : 0) - Math.abs(v.indexOf(m) - day), 0)));
+  const solve = (day, used) => {
+    if (day === n) return { total: 0, plan: [] };
+    if (memo.has(used)) return memo.get(used);
+    let best = null;
+    for (let m = 0; m < n; m++) {
+      if (used & (1 << m)) continue;
+      const rest = solve(day + 1, used | (1 << m));
+      const total = score[day][m] + rest.total;
+      if (!best || total > best.total) best = { total: total, plan: [m].concat(rest.plan) };
+    }
+    memo.set(used, best);
+    return best;
+  };
+  return solve(0, 0).plan;
+}
+
+function show() {
+  const all = JSON.parse(localStorage.getItem("votes") || "[]");
+  const names = all.map(v => v.name);
+  $("msg").textContent = names.length ? "Votes in this browser: " + names.length : "No votes in this browser yet.";
+  $("names").textContent = names.length ? "Voted: " + names.join(", ") : "";
+  const plan = all.length ? bestPlan(all.map(v => v.order)).map((m, day) => ({
+    day: DAYS[day], module: MODULES[m],
+    chose: all.filter(v => v.order[day] === m).length
+  })) : [];
+  $("rows").replaceChildren(...plan.map(p => {
+    const tr = document.createElement("tr");
+    [p.day, p.module, p.chose].forEach(v => tr.insertCell().textContent = v);
+    return tr;
+  }));
+  $("choices").replaceChildren(...all.map(v => {
+    const det = document.createElement("details");
+    det.className = "choice";
+    const sum = document.createElement("summary");
+    sum.textContent = v.name + " — see choices";
+    det.append(sum);
+    const tbl = document.createElement("table");
+    const thead = tbl.createTHead().insertRow();
+    ["Day", "Their choice", "Class timetable", ""].forEach(h => {
+      const th = document.createElement("th"); th.textContent = h; thead.append(th);
+    });
+    const body = tbl.createTBody();
+    v.order.forEach((m, d) => {
+      const tr = body.insertRow();
+      tr.insertCell().textContent = DAYS[d];
+      tr.insertCell().textContent = MODULES[m];
+      const assigned = plan[d] ? plan[d].module : "—";
+      const mc = tr.insertCell(); mc.textContent = assigned;
+      const mark = tr.insertCell();
+      if (assigned === MODULES[m]) { mark.textContent = "✓ match"; mark.className = "match"; }
+      else { mark.textContent = "✗ changed"; mark.className = "diff"; }
+    });
+    det.append(tbl);
+    return det;
+  }));
+}
+$("clear").onclick = () => {
+  if (!confirm("Delete all votes stored in this browser?")) return;
+  localStorage.removeItem("votes");
+  show();
+};
+show();
+</script></body></html>
