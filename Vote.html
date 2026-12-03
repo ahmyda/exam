@@ -6,7 +6,9 @@ h1{margin:0 0 8px;font:700 26px Georgia,serif}
 label{display:block;font-weight:700;margin-top:10px}
 input,select,button{box-sizing:border-box;width:100%;font:inherit;padding:9px;border:1px solid #bcc5da;border-radius:5px;background:#fff;color:#17213a}
 button{margin-top:16px;background:#2447b8;color:#fff;font-weight:700}
-#msg{font-weight:700}
+#msg{font-weight:700;padding:12px;border-radius:5px;text-align:center}
+#msg:empty{display:none}
+#msg.wait{background:#fff1c2}#msg.ok{background:#d9f2e0;color:#14532d;font-size:18px}#msg.bad{background:#fde2e1;color:#8a1c14}
 select.empty{border:2px solid #b45309;background:#fff7e6}
 #left{position:sticky;top:0;margin-top:12px;padding:8px 12px;border-radius:5px;background:#fff1c2;max-height:35vh;overflow:auto}
 #left.done{background:#d9f2e0}
@@ -54,15 +56,37 @@ function showLeft() {
   $("left").replaceChildren(title, list);
 }
 showLeft();
+// Shows a clear message under the button
+function say(text, type) {
+  $("msg").className = type;
+  $("msg").textContent = text;
+  $("msg").scrollIntoView({ block: "nearest" });
+}
 $("send").onclick = () => {
   const name = $("name").value.trim(), order = selects.map(s => Number(s.value));
-  if (!name) { $("msg").textContent = "Write your name first."; return; }
-  if (order.indexOf(-1) >= 0) { $("msg").textContent = "Choose a module for every day."; return; }
-  if (typeof google === "undefined") { $("msg").textContent = "Not saved. Open the web app link (ending in /exec) to vote."; return; }
-  $("send").disabled = true; $("msg").textContent = "Saving...";
+  if (!name) { say("Not sent: write your name first.", "bad"); return; }
+  if (order.indexOf(-1) >= 0) { say("Not sent: choose a module for every day.", "bad"); return; }
+  if (typeof google === "undefined") { say("Not sent: open the web app link (ending in /exec) to vote.", "bad"); return; }
+  const button = $("send");
+  const reset = () => { clearTimeout(timer); button.disabled = false; button.textContent = "Submit my vote"; };
+  button.disabled = true; button.textContent = "Sending...";
+  say("Sending your vote, please wait...", "wait");
+  const timer = setTimeout(() => {
+    reset();
+    say("No answer yet. Check the results page before you try again.", "bad");
+  }, 30000);
   google.script.run
-    .withSuccessHandler(() => { $("send").disabled = false; $("msg").textContent = "Your vote is saved. Thank you!"; })
-    .withFailureHandler(e => { $("send").disabled = false; $("msg").textContent = "Not saved. Try again. " + e.message; })
+    .withSuccessHandler(r => {
+      reset();
+      if (!r) { say("Not confirmed. Ask the organizer to update Code.gs and deploy a new version.", "bad"); return; }
+      button.textContent = "Sent \u2713 (tap to change)";
+      say("\u2705 Vote sent, " + r.name + "! It is counted in the results. Total votes: " + r.count, "ok");
+      const link = document.createElement("a");
+      link.href = r.url; link.target = "_top"; link.textContent = "See the results";
+      $("msg").append(document.createElement("br"), link);
+      $("msg").scrollIntoView({ block: "nearest" });
+    })
+    .withFailureHandler(e => { reset(); say("Not sent. " + e.message, "bad"); })
     .saveVote(name, order);
 };
 </script></body></html>
